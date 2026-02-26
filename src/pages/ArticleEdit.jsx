@@ -7,7 +7,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import ReactQuill from 'react-quill';
 import 'react-quill/dist/quill.snow.css';
 import api from '../services/api';
-import { improveContent, suggestTags as suggestTagsApi } from '../services/aiApi';
+import { improveContent, summarizeContent, suggestTags as suggestTagsApi } from '../services/aiApi';
 
 const AI_ACTIONS = [
   { value: 'rewrite',       label: '✍️  Rewrite' },
@@ -93,6 +93,8 @@ export default function ArticleEdit() {
 
   const acceptAiResult = () => {
     if (aiTarget === 'title') setTitle(aiResult);
+    else if (aiTarget === 'summary') setSummary(aiResult);
+    else if (aiTarget === 'tags') setTagsStr((prev) => (prev ? `${prev}, ${aiResult}` : aiResult));
     else setContent(aiResult);
     setAiOpen(false);
     setAiResult('');
@@ -100,13 +102,38 @@ export default function ArticleEdit() {
 
   const handleSuggestTags = async () => {
     if (!content.trim()) { setError('Add some content first.'); return; }
+    setError('');
     setAiLoading(true);
+    setAiOpen(true);
+    setAiResult('');
+    setAiTarget('tags');
     try {
       const data = await suggestTagsApi(content);
       const suggested = (data.tags || []).join(', ');
-      setTagsStr((prev) => (prev ? `${prev}, ${suggested}` : suggested));
+      setAiResult(suggested);
     } catch (err) {
-      setError(err.response?.data?.error || 'Tag suggestion failed');
+      setAiResult('');
+      setError(err.response?.data?.error || err.message || 'Tag suggestion failed');
+      setAiOpen(false);
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const handleSummarize = async () => {
+    if (!content.trim()) { setError('Add some content first.'); return; }
+    setError('');
+    setAiLoading(true);
+    setAiOpen(true);
+    setAiResult('');
+    setAiTarget('summary');
+    try {
+      const data = await summarizeContent(content);
+      setAiResult(data.summary || '');
+    } catch (err) {
+      setAiResult('');
+      setError(err.response?.data?.error || err.message || 'Summarize failed');
+      setAiOpen(false);
     } finally {
       setAiLoading(false);
     }
@@ -226,6 +253,15 @@ export default function ArticleEdit() {
               <button
                 type="button"
                 className="btn-ghost"
+                onClick={handleSummarize}
+                disabled={aiLoading}
+                style={{ fontSize: '.8125rem', padding: '.4rem .85rem' }}
+              >
+                📄 Summarize
+              </button>
+              <button
+                type="button"
+                className="btn-ghost"
                 onClick={handleSuggestTags}
                 disabled={aiLoading}
                 style={{ fontSize: '.8125rem', padding: '.4rem .85rem' }}
@@ -283,7 +319,9 @@ export default function ArticleEdit() {
           onClick={() => !aiLoading && setAiOpen(false)}
         >
           <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ marginBottom: '1rem' }}>✨ AI Suggestion</h3>
+            <h3 style={{ marginBottom: '1rem' }}>
+              {aiTarget === 'tags' ? '🏷 Suggested Tags' : aiTarget === 'summary' ? '📄 Summary' : '✨ AI Suggestion'}
+            </h3>
             {aiLoading ? (
               <div className="loading-wrap" style={{ padding: '2rem 0' }}>
                 <span className="spinner" /> Generating…
