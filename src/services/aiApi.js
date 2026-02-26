@@ -5,13 +5,16 @@
 
 import api from './api';
 
+// AI requests can be slow (Gemini); timeout after 60s so UI doesn't hang
+const AI_TIMEOUT_MS = 60000;
+
 /**
  * Improve content by action. Returns { improvedText }.
  * @param {string} content
  * @param {string} action - rewrite | grammar | concise | suggest-title
  */
 export function improveContent(content, action) {
-  return api.post('/ai/improve', { content, action }).then((r) => r.data);
+  return api.post('/ai/improve', { content, action }, { timeout: AI_TIMEOUT_MS }).then((r) => r.data);
 }
 
 /**
@@ -19,7 +22,7 @@ export function improveContent(content, action) {
  * @param {string} content
  */
 export function summarizeContent(content) {
-  return api.post('/ai/summarize', { content }).then((r) => r.data);
+  return api.post('/ai/summarize', { content }, { timeout: AI_TIMEOUT_MS }).then((r) => r.data);
 }
 
 /**
@@ -27,5 +30,5 @@ export function summarizeContent(content) {
  * @param {string} content
  */
 export function suggestTags(content) {
-  return api.post('/ai/suggest-tags', { content }).then((r) => r.data);
+  return api.post('/ai/suggest-tags', { content }, { timeout: AI_TIMEOUT_MS }).then((r) => r.data);
 }
